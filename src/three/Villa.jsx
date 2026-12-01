@@ -108,8 +108,8 @@ export default function Villa({ state, quality }) {
             geometry={b.geometry}
             material={b.material}
             position={b.part.pos}
-            castShadow={b.part.shadow !== false && quality === 'high'}
-            receiveShadow={b.part.shadow !== false}
+            castShadow={false}
+            receiveShadow={false}
             visible={false}
           />
         </React.Fragment>

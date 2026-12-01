@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { useEffect, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import Villa from './Villa';
 import OrbitRings from './OrbitRings';
 import Particles from './Particles';
@@ -42,6 +42,38 @@ function FrozenPump({ active }) {
 }
 
 /**
+ * Pre-compiles all WebGL shaders (including initially-hidden meshes) once on mount
+ * so the very first scroll has zero shader-compilation stutter.
+ */
+function ShaderPrewarmer() {
+  const { gl, scene, camera } = useThree();
+  const done = useRef(false);
+
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    const id = requestAnimationFrame(() => {
+      const hidden = [];
+      scene.traverse((obj) => {
+        if (!obj.visible) {
+          hidden.push(obj);
+          obj.visible = true;
+        }
+      });
+      try {
+        gl.compile(scene, camera);
+      } catch (_) {}
+      for (let i = 0; i < hidden.length; i++) {
+        hidden[i].visible = false;
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [gl, scene, camera]);
+
+  return null;
+}
+
+/**
  * The 3D hero scene. Lazy-loaded by the hero section so Three only ships
  * when the homepage renders. `active` is controlled by the parent so the
  * renderer idles while the hero is off-screen.
@@ -73,6 +105,7 @@ export default function HeroScene({
       <StateDriver state={state} progress={progress} mouseX={mouseX} mouseY={mouseY} frozenProgress={frozenProgress} />
       <FrozenPump active={frozen} />
       <Environment />
+      <ShaderPrewarmer />
       <Lights state={state} quality={quality} />
       <Ground state={state} />
       <CameraRig state={state} />
