@@ -26,15 +26,29 @@ export default function Search() {
   const [priceSort, setPriceSort] = useState('default');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'map'
   const [allProperties, setAllProperties] = useState(propertiesData);
+  const [syncingLive, setSyncingLive] = useState(true);
 
   useEffect(() => {
+    setQuery(searchParams.get('q') || '');
+    setCategory(searchParams.get('cat') || 'All');
+    setStateCode(searchParams.get('st') || '');
+  }, [searchParams]);
+
+  useEffect(() => {
+    let activeFlag = true;
     async function loadProps() {
-      const active = await getActiveProperties();
-      if (active && active.length > 0) {
-        setAllProperties(active);
+      setSyncingLive(true);
+      try {
+        const active = await getActiveProperties();
+        if (activeFlag && active && active.length > 0) {
+          setAllProperties(active);
+        }
+      } finally {
+        if (activeFlag) setSyncingLive(false);
       }
     }
     loadProps();
+    return () => { activeFlag = false; };
   }, []);
 
   const categories = ['All', 'Residential', 'Land', 'Commercial', 'Rental'];
@@ -51,15 +65,19 @@ export default function Search() {
       if (!q) return matchCat && matchType && matchState;
 
       const title = (item.title || '').toLowerCase();
+      const address = (item.address || '').toLowerCase();
       const city = (item.city || '').toLowerCase();
       const stateName = (item.state || '').toLowerCase();
+      const itemState = (item.stateCode || item.state_code || '').toLowerCase();
       const zip = String(item.zip || '');
       const desc = (item.description || '').toLowerCase();
 
       const matchQuery =
         title.includes(q) ||
+        address.includes(q) ||
         city.includes(q) ||
         stateName.includes(q) ||
+        itemState.includes(q) ||
         zip.includes(q) ||
         desc.includes(q);
 
@@ -168,6 +186,12 @@ export default function Search() {
                 </AnimatePresence>
               </span>
               curated properties
+              {syncingLive && (
+                <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Syncing live...
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-4">

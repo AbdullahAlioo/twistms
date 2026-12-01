@@ -53,7 +53,7 @@ export default function AdminDashboard() {
     e.preventDefault();
     const clean = passwordInput.trim();
     const envPass = import.meta.env.VITE_ADMIN_PASSWORD;
-    const validPasswords = ['twistms2026', 'twistms@admin', 'admin123', 'twistms', envPass].filter(Boolean);
+    const validPasswords = ['twistms2026', 'twistms@admin', envPass].filter(Boolean);
 
     if (validPasswords.includes(clean)) {
       sessionStorage.setItem('twistms_admin_auth', 'true');
@@ -235,12 +235,6 @@ export default function AdminDashboard() {
               Unlock Administration Portal →
             </button>
           </form>
-
-          <div className="pt-3 border-t border-[#2B2B2B]/10 text-center">
-            <p className="text-[11px] text-gray-400 font-mono">
-              Default Master Key: <code className="bg-gray-100 px-1.5 py-0.5 rounded text-gray-700 font-bold">twistms2026</code>
-            </p>
-          </div>
         </div>
       </div>
     );

@@ -56,13 +56,15 @@ export default function Home() {
   const [propertiesList, setPropertiesList] = useState(propertiesData);
 
   useEffect(() => {
+    let mounted = true;
     async function loadProps() {
       const active = await getActiveProperties();
-      if (active && active.length > 0) {
+      if (mounted && active && active.length > 0) {
         setPropertiesList(active);
       }
     }
     loadProps();
+    return () => { mounted = false; };
   }, []);
 
   const categories = ['All', 'Residential', 'Land', 'Commercial', 'Rental'];

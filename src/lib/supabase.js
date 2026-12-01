@@ -29,6 +29,25 @@ const LOCAL_STORAGE_PROPERTIES_KEY = 'twistms_properties_v3';
 const LOCAL_STORAGE_VIEWS_KEY = 'twistms_property_views_v3';
 const LOCAL_STORAGE_INQUIRIES_KEY = 'twistms_inquiries_v3';
 
+// Fast in-memory cache for instant page transitions & search
+let _activePropertiesCache = null;
+let _activePropertiesCacheTime = 0;
+let _activeFetchPromise = null;
+const CACHE_TTL_MS = 30000; // 30 seconds
+
+export function invalidatePropertyCaches() {
+  _activePropertiesCache = null;
+  _activePropertiesCacheTime = 0;
+  _activeFetchPromise = null;
+}
+
+function withTimeout(promise, ms = 8000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out')), ms)),
+  ]);
+}
+
 export const CATEGORY_FALLBACK_IMAGES = {
   Residential: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80',
   Land: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
@@ -72,7 +91,7 @@ export async function convertFileToWebImage(fileItem, category = 'Residential') 
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
-          const maxDim = 1200;
+          const maxDim = 800;
 
           if (width > height && width > maxDim) {
             height = Math.round((height * maxDim) / width);
@@ -86,7 +105,7 @@ export async function convertFileToWebImage(fileItem, category = 'Residential') 
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
           resolve(dataUrl);
         } catch (_) {
           resolve(CATEGORY_FALLBACK_IMAGES[category] || CATEGORY_FALLBACK_IMAGES.Residential);
@@ -266,10 +285,20 @@ function loadLocalProperties() {
 }
 
 function saveLocalProperties(props) {
+  const normalized = props.map(normalizeProperty);
   try {
-    localStorage.setItem(LOCAL_STORAGE_PROPERTIES_KEY, JSON.stringify(props.map(normalizeProperty)));
+    localStorage.setItem(LOCAL_STORAGE_PROPERTIES_KEY, JSON.stringify(normalized));
   } catch (e) {
-    console.error(e);
+    // If 5MB localStorage quota is exceeded by base64 images, store lightweight thumbnails
+    try {
+      const compact = normalized.map((p) => ({
+        ...p,
+        images: p.images && p.images.length > 0 ? [p.images[0]] : [],
+      }));
+      localStorage.setItem(LOCAL_STORAGE_PROPERTIES_KEY, JSON.stringify(compact));
+    } catch (innerErr) {
+      console.warn('LocalStorage quota exceeded:', innerErr);
+    }
   }
 }
 
@@ -297,60 +326,80 @@ function saveLocalInquiries(inquiries) {
 
 /**
  * Fetch all active, non-expired properties.
- * Merges Supabase live posts with base catalog so search is NEVER empty.
+ * Uses in-memory cache + concurrent request deduplication + timeout so
+ * real user-created posts load immediately without hanging.
  */
 export async function getActiveProperties(filters = {}) {
-  let supabaseListings = [];
-
-  if (isSupabaseConfigured) {
-    try {
-      let query = supabase
-        .from('properties')
-        .select('*')
-        .eq('status', 'active')
-        .gt('expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false });
-
-      if (filters.category && filters.category !== 'All') {
-        query = query.eq('category', filters.category);
-      }
-      if (filters.type && filters.type !== 'All') {
-        query = query.eq('type', filters.type);
-      }
-
-      const { data, error } = await query;
-      if (!error && Array.isArray(data)) {
-        supabaseListings = data.map(normalizeProperty);
-      }
-    } catch (err) {
-      console.warn('Supabase fetch failed, relying on merged local store:', err);
-    }
-  }
-
-  // Load local store properties
-  const localListings = loadLocalProperties();
   const now = new Date();
+  const isCacheValid =
+    !filters.forceRefresh &&
+    _activePropertiesCache &&
+    Date.now() - _activePropertiesCacheTime < CACHE_TTL_MS;
 
-  // Combine both sources, deduplicating by ID (Supabase takes precedence)
-  const combinedMap = new Map();
+  let allActive;
 
-  // Add local listings first
-  localListings.forEach((p) => {
-    if (new Date(p.expires_at) > now) {
-      combinedMap.set(String(p.id), normalizeProperty(p));
+  if (isCacheValid) {
+    allActive = _activePropertiesCache;
+  } else {
+    if (!_activeFetchPromise) {
+      _activeFetchPromise = (async () => {
+        let supabaseListings = [];
+
+        if (isSupabaseConfigured) {
+          try {
+            const query = supabase
+              .from('properties')
+              .select('*')
+              .eq('status', 'active')
+              .gt('expires_at', new Date().toISOString())
+              .order('created_at', { ascending: false });
+
+            const { data, error } = await withTimeout(query, 8000);
+            if (!error && Array.isArray(data)) {
+              supabaseListings = data.map(normalizeProperty);
+            }
+          } catch (err) {
+            console.warn('Supabase fetch timed out or failed, using local store:', err);
+          }
+        }
+
+        const localListings = loadLocalProperties();
+        const combinedMap = new Map();
+
+        // Add local listings first
+        localListings.forEach((p) => {
+          if (new Date(p.expires_at) > now) {
+            combinedMap.set(String(p.id), normalizeProperty(p));
+          }
+        });
+
+        // Supabase live listings overwrite/prepend
+        supabaseListings.forEach((p) => {
+          combinedMap.set(String(p.id), normalizeProperty(p));
+        });
+
+        // Sort so real user-created / newest listings appear first
+        const mockIds = new Set(propertiesData.map((m) => String(m.id)));
+        const merged = Array.from(combinedMap.values()).sort((a, b) => {
+          const aIsMock = mockIds.has(String(a.id));
+          const bIsMock = mockIds.has(String(b.id));
+          if (aIsMock !== bIsMock) return aIsMock ? 1 : -1;
+          return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        });
+
+        _activePropertiesCache = merged;
+        _activePropertiesCacheTime = Date.now();
+        return merged;
+      })().finally(() => {
+        _activeFetchPromise = null;
+      });
     }
-  });
 
-  // Supabase listings overwrite/prepend
-  supabaseListings.forEach((p) => {
-    combinedMap.set(String(p.id), normalizeProperty(p));
-  });
-
-  const allActive = Array.from(combinedMap.values());
+    allActive = await _activeFetchPromise;
+  }
 
   return allActive.filter((p) => {
     if (new Date(p.expires_at) <= now) return false;
-    // Only verified, active listings appear on public marketplace
     if (p.status !== 'active') return false;
     if (filters.category && filters.category !== 'All' && p.category !== filters.category) return false;
     if (filters.type && filters.type !== 'All' && p.type !== filters.type) return false;
@@ -568,12 +617,13 @@ export async function createPropertyListing(propertyData, user) {
   const props = loadLocalProperties();
   props.unshift(savedRecord);
   saveLocalProperties(props);
+  invalidatePropertyCaches();
 
   return { success: true, data: savedRecord };
 }
 
 /**
- * Auto-sync any local offline posts to Supabase cloud
+ * Auto-sync any local offline posts to Supabase cloud (only when explicitly invoked)
  */
 export async function syncLocalPropertiesToSupabase() {
   if (!isSupabaseConfigured) return;
@@ -615,8 +665,7 @@ export async function syncLocalPropertiesToSupabase() {
   }
 }
 
-// Automatically trigger sync on initialization
-syncLocalPropertiesToSupabase();
+// Note: Do not auto-sync local posts on module init to prevent duplicate inserts and network congestion.
 
 /**
  * Delete property
@@ -633,6 +682,7 @@ export async function deletePropertyListing(id) {
   const props = loadLocalProperties();
   const filtered = props.filter((p) => String(p.id) !== String(id));
   saveLocalProperties(filtered);
+  invalidatePropertyCaches();
   return { success: true };
 }
 
@@ -884,6 +934,7 @@ export async function updatePropertyListing(id, updates) {
     saveLocalProperties(props);
   }
 
+  invalidatePropertyCaches();
   return { success: true };
 }
 
