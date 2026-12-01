@@ -10,9 +10,10 @@ import { smoothstep } from './sceneMath';
    Image-based lighting without any asset: Three's procedural RoomEnvironment
    pre-filtered through PMREM. Gives the glass and steel real reflections.
 ------------------------------------------------------------------------ */
-export function Environment() {
+export function Environment({ quality = 'high' }) {
   const { gl, scene } = useThree();
   useEffect(() => {
+    if (quality !== 'high') return undefined;
     const pmrem = new THREE.PMREMGenerator(gl);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
@@ -21,7 +22,7 @@ export function Environment() {
       env.dispose();
       pmrem.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, quality]);
   return null;
 }
 
@@ -53,17 +54,7 @@ export function Lights({ state, quality }) {
         color="#FFE7C4"
         intensity={0}
         position={[13, 17, 10]}
-        castShadow={quality === 'high'}
-        shadow-mapSize-width={shadowSize}
-        shadow-mapSize-height={shadowSize}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
-        shadow-camera-near={2}
-        shadow-camera-far={60}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
+        castShadow={false}
       />
       <directionalLight ref={fill} color={COLORS.blueprint} intensity={0.35} position={[-14, 8, -8]} />
     </>
@@ -73,29 +64,32 @@ export function Lights({ state, quality }) {
 /* ------------------------------------------------------------------------
    Floor, blueprint grid and fog
 ------------------------------------------------------------------------ */
-export function Ground({ state }) {
+export function Ground({ state, quality = 'high' }) {
   const grid = useMemo(() => {
-    const g = new THREE.GridHelper(80, 80, COLORS.blueprint, COLORS.blueprint);
+    const g = new THREE.GridHelper(80, quality === 'high' ? 80 : 40, COLORS.blueprint, COLORS.blueprint);
     g.material.transparent = true;
     g.material.opacity = 0;
     g.material.depthWrite = false;
     g.position.y = 0.012;
     return g;
-  }, []);
+  }, [quality]);
   const gridFine = useMemo(() => {
+    if (quality !== 'high') return null;
     const g = new THREE.GridHelper(80, 320, COLORS.blueprint, COLORS.blueprint);
     g.material.transparent = true;
     g.material.opacity = 0;
     g.material.depthWrite = false;
     g.position.y = 0.01;
     return g;
-  }, []);
+  }, [quality]);
   useEffect(
     () => () => {
       grid.geometry.dispose();
       grid.material.dispose();
-      gridFine.geometry.dispose();
-      gridFine.material.dispose();
+      if (gridFine) {
+        gridFine.geometry.dispose();
+        gridFine.material.dispose();
+      }
     },
     [grid, gridFine]
   );
@@ -114,14 +108,16 @@ export function Ground({ state }) {
     const ph = state.phase;
     const intro = smoothstep(0.0, 1.4, state.elapsed);
     grid.material.opacity = intro * 0.32 * (1 - ph.reveal) * (1 - ph.exit);
-    gridFine.material.opacity = intro * 0.08 * (1 - ph.build * 0.6) * (1 - ph.reveal);
+    if (gridFine) {
+      gridFine.material.opacity = intro * 0.08 * (1 - ph.build * 0.6) * (1 - ph.reveal);
+    }
   });
 
   return (
     <>
       <primitive object={grid} />
-      <primitive object={gridFine} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+      {gridFine && <primitive object={gridFine} />}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
         <planeGeometry args={[160, 160]} />
         <meshStandardMaterial color="#121920" roughness={1} metalness={0} />
       </mesh>

@@ -15,32 +15,51 @@ export const COLORS = {
  * Base materials. Every part gets its own clone so opacity, envMapIntensity
  * and emissive strength can be animated per part without side effects.
  */
-export function createBaseMaterials() {
+export function createBaseMaterials(quality = 'high') {
   const std = (color, roughness, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, transparent: true, opacity: 0 });
 
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: '#A9C9DF',
-    roughness: 0.06,
-    metalness: 0.08,
-    transparent: true,
-    opacity: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.08,
-    reflectivity: 1,
-    envMapIntensity: 1.5,
-    depthWrite: false,
-  });
+  const glass =
+    quality === 'high'
+      ? new THREE.MeshPhysicalMaterial({
+          color: '#A9C9DF',
+          roughness: 0.06,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 0,
+          clearcoat: 1,
+          clearcoatRoughness: 0.08,
+          reflectivity: 1,
+          envMapIntensity: 1.5,
+          depthWrite: false,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: '#A9C9DF',
+          roughness: 0.12,
+          metalness: 0.2,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
 
-  const water = new THREE.MeshPhysicalMaterial({
-    color: '#3E7C9F',
-    roughness: 0.04,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0,
-    clearcoat: 1,
-    envMapIntensity: 1.8,
-  });
+  const water =
+    quality === 'high'
+      ? new THREE.MeshPhysicalMaterial({
+          color: '#3E7C9F',
+          roughness: 0.04,
+          metalness: 0.25,
+          transparent: true,
+          opacity: 0,
+          clearcoat: 1,
+          envMapIntensity: 1.8,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: '#3E7C9F',
+          roughness: 0.1,
+          metalness: 0.3,
+          transparent: true,
+          opacity: 0,
+        });
 
   const glow = new THREE.MeshBasicMaterial({
     color: '#F6E3B8',

@@ -96,18 +96,18 @@ export default function HeroScene({
     <Canvas
       frameloop={frameloop}
       shadows={false}
-      dpr={[1, 1.25]}
+      dpr={quality === 'high' ? [1, 1.25] : 1}
       camera={{ fov: 36, near: 0.5, far: 140, position: [19.5, 9.0, 23.5] }}
-      gl={{ antialias: true, alpha: false, powerPreference: 'low-power', stencil: false }}
+      gl={{ antialias: quality === 'high', alpha: false, powerPreference: 'low-power', stencil: false }}
       style={{ position: 'absolute', inset: 0 }}
       aria-hidden="true"
     >
       <StateDriver state={state} progress={progress} mouseX={mouseX} mouseY={mouseY} frozenProgress={frozenProgress} />
       <FrozenPump active={frozen} />
-      <Environment />
+      <Environment quality={quality} />
       <ShaderPrewarmer />
       <Lights state={state} quality={quality} />
-      <Ground state={state} />
+      <Ground state={state} quality={quality} />
       <CameraRig state={state} />
       <Villa state={state} quality={quality} />
       <OrbitRings state={state} quality={quality} />

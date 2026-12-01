@@ -40,21 +40,12 @@ export default function HeroBlueprint() {
 
   const [visible, setVisible] = useState(true);
   const [phase, setPhase] = useState(() => phaseLabel(0));
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 || !isFinePointer() : false
-  );
 
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 768 || !isFinePointer());
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  // Only load the 938KB Three.js 3D scene on desktop/laptop; mobile phones get instant SVG blueprint
-  const use3D = supported && !isMobile;
+  // Enable 3D scroll-driven animation on all WebGL-capable devices (laptop & phone)
+  const use3D = supported;
 
   // Tall enough to scrub through Blueprint -> Formation -> Reveal -> Handoff smoothly
-  const pinVh = reduce ? 100 : use3D ? (quality === 'high' ? 185 : 150) : 135;
+  const pinVh = reduce ? 100 : quality === 'high' ? 185 : 145;
 
   /* ---- 1:1 scroll progress across the pinned section (no spring lag) ---- */
   const { scrollYProgress } = useScroll({

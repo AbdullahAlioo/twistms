@@ -20,7 +20,7 @@ export default function Villa({ state, quality }) {
   const rotRef = useRef({ y: 0 });
 
   const parts = useMemo(() => buildVillaParts(quality === 'high' ? 'high' : 'low'), [quality]);
-  const base = useMemo(() => createBaseMaterials(), []);
+  const base = useMemo(() => createBaseMaterials(quality), [quality]);
 
   // Build geometry + materials once
   const built = useMemo(() => {
