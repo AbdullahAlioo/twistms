@@ -40,9 +40,21 @@ export default function HeroBlueprint() {
 
   const [visible, setVisible] = useState(true);
   const [phase, setPhase] = useState(() => phaseLabel(0));
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 || !isFinePointer() : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768 || !isFinePointer());
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Only load the 938KB Three.js 3D scene on desktop/laptop; mobile phones get instant SVG blueprint
+  const use3D = supported && !isMobile;
 
   // Tall enough to scrub through Blueprint -> Formation -> Reveal -> Handoff smoothly
-  const pinVh = reduce ? 100 : quality === 'high' ? 185 : 150;
+  const pinVh = reduce ? 100 : use3D ? (quality === 'high' ? 185 : 150) : 135;
 
   /* ---- 1:1 scroll progress across the pinned section (no spring lag) ---- */
   const { scrollYProgress } = useScroll({
@@ -117,9 +129,9 @@ export default function HeroBlueprint() {
         className="sticky overflow-hidden bg-[#0E141B] text-[#F4F4F4]"
         style={{ top: HEADER_PX, height: `calc(100vh - ${HEADER_PX}px)` }}
       >
-        {/* ---------- 3D stage ---------- */}
+        {/* ---------- 3D stage (Desktop) / Lightweight SVG Blueprint (Mobile) ---------- */}
         <motion.div className="absolute inset-0" style={{ opacity: reduce ? 1 : stageOpacity, scale: reduce ? 1 : stageScale }}>
-          {supported ? (
+          {use3D ? (
             <Suspense fallback={<HeroFallback animate={!reduce} />}>
               <HeroScene {...sceneProps} active={visible} frozenProgress={frozenProgress} />
             </Suspense>
