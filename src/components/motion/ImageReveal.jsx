@@ -58,20 +58,12 @@ export default function ImageReveal({
     <motion.div
       className={`overflow-hidden ${className}`}
       style={style}
-      initial={{ clipPath: clip.from }}
-      whileInView={{ clipPath: clip.to }}
-      viewport={{ once, margin: '0px 0px -10% 0px' }}
-      transition={{ duration, ease: EASE, delay }}
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once, margin: '0px 0px -6% 0px' }}
+      transition={{ duration: Math.min(duration, 0.55), ease: EASE, delay: Math.min(delay, 0.15) }}
     >
-      <motion.div
-        className="w-full h-full"
-        initial={{ scale: 1.18 }}
-        whileInView={{ scale: 1 }}
-        viewport={{ once, margin: '0px 0px -10% 0px' }}
-        transition={{ duration: duration * 1.25, ease: EASE, delay }}
-      >
-        {content}
-      </motion.div>
+      {content}
     </motion.div>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
-import { EASE } from '../../lib/motion';
+import { EASE, isFinePointer } from '../../lib/motion';
 
 const u = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=72`;
 
@@ -36,6 +36,7 @@ const ITEMS = [
 function Panel({ item, index }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
+  const enableParallax = !reduce && isFinePointer();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const imgY = useTransform(scrollYProgress, [0, 1], ['-12%', '12%']);
   const frameScale = useTransform(scrollYProgress, [0, 0.35], [0.92, 1]);
@@ -45,7 +46,7 @@ function Panel({ item, index }) {
   return (
     <motion.div
       ref={ref}
-      style={{ scale: reduce ? 1 : frameScale }}
+      style={{ scale: enableParallax ? frameScale : 1 }}
       className={`relative h-72 sm:h-80 rounded-2xl overflow-hidden shadow-[0_24px_50px_-24px_rgba(10, 10, 10,0.55)] bg-[#111111] ${offset}`}
     >
       <motion.img
@@ -53,10 +54,10 @@ function Panel({ item, index }) {
         alt=""
         loading="lazy"
         decoding="async"
-        style={{ y: reduce ? 0 : imgY }}
+        style={{ y: enableParallax ? imgY : 0 }}
         className="absolute inset-0 w-full h-[124%] -top-[12%] object-cover"
       />
-      <motion.div style={{ opacity: reduce ? 0.6 : shade }} className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/50 to-transparent" />
+      <motion.div style={{ opacity: enableParallax ? shade : 0.6 }} className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/50 to-transparent" />
       <div className="relative z-10 h-full flex flex-col justify-end p-5 sm:p-6">
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 18 }}

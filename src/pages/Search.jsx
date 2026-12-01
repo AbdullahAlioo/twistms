@@ -253,54 +253,34 @@ export default function Search() {
             <InteractiveMapView properties={filteredProperties} />
           </motion.div>
         ) : (
-          <motion.div
+          <div
             key="grid"
-            layout
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } }}
-            exit={{ opacity: 0, y: 12, transition: { duration: 0.2 } }}
             className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            <AnimatePresence mode="popLayout">
-              {filteredProperties.length > 0 ? (
-                filteredProperties.map((prop, idx) => (
-                  <motion.div
-                    key={prop.id}
-                    layout
-                    initial={reduce ? false : { opacity: 0, y: 30, scale: 0.97 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-                    exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
-                    transition={{
-                      duration: 0.7,
-                      ease: EASE,
-                      delay: (idx % 6) * 0.06,
-                      layout: { duration: 0.5, ease: EASE, delay: 0 },
-                    }}
-                  >
-                    <PropertyCard property={prop} />
-                  </motion.div>
-                ))
-              ) : (
-                <motion.div
-                  key="empty"
-                  layout
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="col-span-full py-20 text-center glass-panel-luxury rounded-3xl border border-[#2B2B2B]/15 bg-white"
+            {filteredProperties.length > 0 ? (
+              filteredProperties.map((prop, idx) => (
+                <ScrollReveal
+                  key={prop.id}
+                  direction="up"
+                  distance={18}
+                  duration={450}
+                  delay={Math.min((idx % 3) * 50, 100)}
                 >
-                  <p className="text-[#555555] text-sm font-semibold">No properties match your exact filters.</p>
-                  <button
-                    onClick={() => { setQuery(''); setCategory('All'); setStateCode(''); setTypeFilter('All'); }}
-                    className="mt-4 px-5 py-2.5 rounded-xl text-xs font-bold btn-luxury"
-                  >
-                    Clear Filter Query
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
+                  <PropertyCard property={prop} />
+                </ScrollReveal>
+              ))
+            ) : (
+              <div className="col-span-full py-20 text-center glass-panel-luxury rounded-3xl border border-[#2B2B2B]/15 bg-white">
+                <p className="text-[#555555] text-sm font-semibold">No properties match your exact filters.</p>
+                <button
+                  onClick={() => { setQuery(''); setCategory('All'); setStateCode(''); setTypeFilter('All'); }}
+                  className="mt-4 px-5 py-2.5 rounded-xl text-xs font-bold btn-luxury"
+                >
+                  Clear Filter Query
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </AnimatePresence>
 

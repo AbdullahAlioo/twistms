@@ -1,16 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  motion,
-  AnimatePresence,
-  useMotionValue,
-  useSpring,
-  useTransform,
-  useReducedMotion,
-} from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFavorites } from '../../context/FavoritesContext';
 import { getListingDetails } from '../../data/propertyDetails';
-import { isFinePointer, SPRING_SNAPPY } from '../../lib/motion';
+import { SPRING_SNAPPY } from '../../lib/motion';
 
 /**
  * Listing card, information-first:
@@ -20,33 +13,11 @@ export default function PropertyCard({ property }) {
   const { toggleFavorite, isFavorite } = useFavorites();
   const favorited = property?.id ? isFavorite(property.id) : false;
   const reduce = useReducedMotion();
-  const cardRef = useRef(null);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [hovered, setHovered] = useState(false);
 
   if (!property) return null;
 
   const info = getListingDetails(property);
-
-  // Subtle tilt (motion values, no re-render per mouse move)
-  const px = useMotionValue(0);
-  const py = useMotionValue(0);
-  const spring = { stiffness: 220, damping: 24, mass: 0.6 };
-  const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [3, -3]), spring);
-  const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-3, 3]), spring);
-  const tiltEnabled = !reduce && isFinePointer();
-
-  const handlePointerMove = (e) => {
-    if (!tiltEnabled || !cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    px.set((e.clientX - rect.left) / rect.width - 0.5);
-    py.set((e.clientY - rect.top) / rect.height - 0.5);
-  };
-  const handlePointerLeave = () => {
-    px.set(0);
-    py.set(0);
-    setHovered(false);
-  };
 
   const href = `/property/${property.id}`;
   const bedrooms = Number(property.bedrooms) || 0;
@@ -68,23 +39,8 @@ export default function PropertyCard({ property }) {
     'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80';
 
   return (
-    <motion.article
-      ref={cardRef}
-      onPointerMove={handlePointerMove}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={handlePointerLeave}
-      style={{
-        rotateX: tiltEnabled ? rotateX : 0,
-        rotateY: tiltEnabled ? rotateY : 0,
-        transformPerspective: 1200,
-      }}
-      animate={{ y: hovered && !reduce ? -6 : 0 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 24, mass: 0.7 }}
-      className={`relative h-full flex flex-col bg-white rounded-2xl overflow-hidden border transition-[box-shadow,border-color] duration-500 ${
-        hovered
-          ? 'border-[#B4B4B4]/60 shadow-[0_26px_50px_-20px_rgba(17, 17, 17,0.35)]'
-          : 'border-[#2B2B2B]/12 shadow-[0_6px_18px_-10px_rgba(17, 17, 17,0.18)]'
-      }`}
+    <article
+      className="group relative h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-[#2B2B2B]/12 shadow-[0_6px_18px_-10px_rgba(17,17,17,0.18)] hover:-translate-y-1.5 hover:border-[#B4B4B4]/60 hover:shadow-[0_24px_45px_-20px_rgba(17,17,17,0.32)] transition-[transform,box-shadow,border-color] duration-300 ease-out"
     >
       {/* ---------- Photo ---------- */}
       <Link to={href} className="relative block h-56 overflow-hidden bg-[#E8E8E8]" tabIndex={-1} aria-hidden="true">
@@ -95,9 +51,9 @@ export default function PropertyCard({ property }) {
           loading="lazy"
           decoding="async"
           onLoad={() => setImgLoaded(true)}
-          className={`w-full h-full object-cover transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            hovered && !reduce ? 'scale-[1.06]' : 'scale-100'
-          } ${imgLoaded ? 'opacity-100' : 'opacity-0'}`}
+          className={`w-full h-full object-cover transition-[transform,opacity] duration-300 ease-out group-hover:scale-105 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
         />
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0A0A0A]/60 to-transparent" />
 
@@ -112,7 +68,7 @@ export default function PropertyCard({ property }) {
         </div>
 
         {/* Photo count */}
-        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0A0A0A]/70 text-white text-[10px] font-bold backdrop-blur">
+        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0A0A0A]/80 text-white text-[10px] font-bold">
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.66-.9l.82-1.2A2 2 0 0110.07 4h3.86a2 2 0 011.66.9l.82 1.2a2 2 0 001.66.9H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
             <circle cx="12" cy="13" r="3" strokeWidth="2" />
@@ -205,6 +161,6 @@ export default function PropertyCard({ property }) {
           ))}
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
